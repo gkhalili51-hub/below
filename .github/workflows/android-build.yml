@@ -26,45 +26,43 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extract Project ZIP
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract ZIP
         run: |
           ZIP=$(find . -type f -iname "*.zip" \
             -not -path "./.git/*" | head -n 1)
 
           if [ -z "$ZIP" ]; then
-            echo "ERROR: No ZIP file found"
+            echo "ZIP not found"
             exit 1
           fi
 
-          mkdir -p extracted
+          mkdir extracted
           unzip -oq "$ZIP" -d extracted
 
-          echo "ZIP extracted successfully"
-          find extracted -maxdepth 4 -type f | head -100
-
-      - name: Locate Gradle Project
+      - name: Find Android Project
         run: |
-          PROJECT_DIR=$(find "$GITHUB_WORKSPACE/extracted" \
-            -type f -name "gradlew" \
+          PROJECT_DIR=$(find extracted -type f \
+            \( -name "settings.gradle" \
+            -o -name "settings.gradle.kts" \) \
             -exec dirname {} \; | head -n 1)
 
           if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: gradlew not found inside ZIP"
-            echo "Checking Gradle project files:"
-            find extracted -type f \
-              \( -name "settings.gradle" \
-              -o -name "settings.gradle.kts" \)
+            echo "Android project not found"
             exit 1
           fi
 
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Project found: $PROJECT_DIR"
+          echo "Found: $PROJECT_DIR"
 
       - name: Build APK
         run: |
           cd "$PROJECT_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
